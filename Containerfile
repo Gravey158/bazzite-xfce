@@ -1,11 +1,14 @@
-# --- Stage 1: xorg-x11-nvidia-RPM aus negativo17-lts laden (dnf kommt mit der Repo klar,
-#     rpm-ostree nicht: sed-enable wird ignoriert, --enablerepo deaktiviert fedora/updates) ---
-FROM ghcr.io/ublue-os/bazzite-nvidia:stable AS base
-FROM registry.fedoraproject.org/fedora:44 AS dl
-COPY --from=base /etc/yum.repos.d/negativo17-fedora-nvidia-lts.repo /etc/yum.repos.d/
-RUN sed -i 's/^enabled=0/enabled=1/' /etc/yum.repos.d/negativo17-fedora-nvidia-lts.repo \
- && dnf -y download --destdir=/rpms xorg-x11-nvidia \
- && ls -l /rpms
+# --- Stage 1: xorg-x11-nvidia-RPM aus negativo17 laden (dnf kommt mit der Repo klar,
+#     rpm-ostree nicht: sed-enable wird ignoriert, --enablerepo deaktiviert fedora/updates).
+#     Bis Fedora 44 lag die Paketquelle im Grundabbild, seit 45 fehlt sie dort. Zweig 580 ist der letzte,
+#     der die GTX 10xx unterstützt; bazzite-nvidia (LTS) nutzt denselben.
+#     Beim nächsten Fedora-Sprung hier die Nummer anheben, unten wird geprüft, dass alles zusammenpasst. ---
+FROM registry.fedoraproject.org/fedora:45 AS dl
+RUN rpm --import https://negativo17.org/repos/RPM-GPG-KEY-slaanesh \
+ && dnf -y download --destdir=/rpms --repo=nv580 --setopt=nv580.gpgcheck=1 \
+      --repofrompath='nv580,https://negativo17.org/repos/nvidia-580/fedora-$releasever/$basearch/' \
+      xorg-x11-nvidia \
+ && rpm -K /rpms/*.rpm && ls -l /rpms
 
 # --- Stage 2: finales Image ---
 FROM ghcr.io/ublue-os/bazzite-nvidia:stable
@@ -31,5 +34,8 @@ RUN rpm-ostree install \
       flatpak-builder \
  && rm -f /tmp/xorg-x11-nvidia-*.rpm \
  && ln -s /var/home/dennis/.local/lib/winterszene/winterszene-bin /usr/libexec/xfce4-screensaver/winterszene \
+ && echo "Kernelmodul $(rpm -q --qf '%{VERSION}' kmod-nvidia), Xorg-Treiber $(rpm -q --qf '%{VERSION}' xorg-x11-nvidia), Fedora $(rpm -E %fedora)" \
+ && test "$(rpm -q --qf '%{VERSION}' kmod-nvidia)" = "$(rpm -q --qf '%{VERSION}' xorg-x11-nvidia)" \
+ && test -L /usr/libexec/xfce4-screensaver/winterszene \
  && rpm-ostree cleanup -m \
  && ostree container commit
