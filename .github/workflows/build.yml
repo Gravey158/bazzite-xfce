@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths-ignore:
       - "README.md"
+      - "Containerfile.f44-sperrer"
+      - ".github/workflows/f44-sperrer.yml"
   schedule:
     # taeglich 06:00 UTC, nach dem taeglichen Upstream-Bazzite-Build
     - cron: "0 6 * * *"

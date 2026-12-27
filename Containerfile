@@ -27,8 +27,9 @@ RUN rpm-ostree install \
       Thunar thunar-volman xfce4-appfinder xfce4-whiskermenu-plugin xfce4-notifyd \
       xfce4-pulseaudio-plugin xfce4-power-manager network-manager-applet \
       xfce4-screenshooter x11vnc arc-theme papirus-icon-theme feh \
-      lightdm lightdm-gtk-greeter \
+      lightdm lightdm-gtk-greeter xfce4-screensaver \
       flatpak-builder \
  && rm -f /tmp/xorg-x11-nvidia-*.rpm \
+ && ln -s /var/home/dennis/.local/lib/winterszene/winterszene-bin /usr/libexec/xfce4-screensaver/winterszene \
  && rpm-ostree cleanup -m \
  && ostree container commit
