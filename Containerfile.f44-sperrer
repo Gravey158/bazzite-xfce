@@ -1,0 +1,21 @@
+# Übergang: letztes funktionierendes Abbild (Fedora 44, 26.10.2026) plus Sperrbildschirm.
+#
+# Der vollständige Bau (Containerfile) geht derzeit nicht: bazzite-nvidia:stable ist Fedora 45, und für den
+# alten Stand gibt es das Xorg-Treiberpaket 580.178.04 nicht mehr, nur 580.196.11. Das passt nicht zum
+# eingebauten Kernelmodul, X würde nicht starten. Deshalb hier auf dem laufenden Abbild aufsetzen und nur
+# ergänzen. Entfällt, sobald der Bau auf Fedora 45 umgestellt ist.
+FROM ghcr.io/gravey158/bazzite-xfce@sha256:1e83e555755344d1f2e30c7394e2de321f62019ff2d26ccf483bf671e0d17a6b
+
+# Der Sperrer startet Themen nur aus /usr/libexec/xfce4-screensaver. Der Verweis zeigt ins Benutzerkonto;
+# fehlt die Szene dort, bleibt der Sperrbildschirm schwarz, gesperrt ist er trotzdem.
+RUN rpm -qa | sort > /tmp/vorher \
+ && rpm-ostree install xfce4-screensaver \
+ && ln -s /var/home/dennis/.local/lib/winterszene/winterszene-bin /usr/libexec/xfce4-screensaver/winterszene \
+ && rpm -qa | sort > /tmp/nachher \
+ && echo "=== Unterschied der Pakete" && { diff /tmp/vorher /tmp/nachher || true; } \
+ && if comm -23 /tmp/vorher /tmp/nachher | grep .; then echo "Abbruch: vorhandene Pakete geändert"; exit 1; fi \
+ && test "$(rpm -q --qf '%{VERSION}' kmod-nvidia)" = "$(rpm -q --qf '%{VERSION}' xorg-x11-nvidia)" \
+ && test -x /usr/bin/xfce4-screensaver && test -L /usr/libexec/xfce4-screensaver/winterszene \
+ && rm -f /tmp/vorher /tmp/nachher \
+ && rpm-ostree cleanup -m \
+ && ostree container commit
