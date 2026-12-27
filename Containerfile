@@ -23,7 +23,9 @@ RUN rm -f /usr/share/backgrounds/default*.jxl \
 # NVIDIA-Xorg-DDX (lokales RPM, exakt passend zum gebackenen Kernelmodul) + XFCE +
 # LightDM (X11-Greeter) + flatpak-builder. Deps des DDX (nvidia-driver-libs etc.) sind
 # im Base-Image bereits vorhanden.
-RUN rpm-ostree install \
+# Seit Fedora 45 im Abbild-Bau dnf5: rpm-ostree meldet dort "not booted via libostree".
+RUN set -e; rpm -qa | sort > /tmp/vorher \
+ && dnf5 -y install --setopt=install_weak_deps=False \
       /tmp/xorg-x11-nvidia-*.rpm \
       xorg-x11-server-Xorg xorg-x11-xinit \
       xfce4-session xfwm4 xfce4-panel xfdesktop xfce4-settings xfce4-terminal \
@@ -37,5 +39,9 @@ RUN rpm-ostree install \
  && echo "Kernelmodul $(rpm -q --qf '%{VERSION}' kmod-nvidia), Xorg-Treiber $(rpm -q --qf '%{VERSION}' xorg-x11-nvidia), Fedora $(rpm -E %fedora)" \
  && test "$(rpm -q --qf '%{VERSION}' kmod-nvidia)" = "$(rpm -q --qf '%{VERSION}' xorg-x11-nvidia)" \
  && test -L /usr/libexec/xfce4-screensaver/winterszene \
- && rpm-ostree cleanup -m \
- && ostree container commit
+ && rpm -qa | sort > /tmp/nachher \
+ && echo "=== im Grundabbild ersetzt oder entfernt:" && { comm -23 /tmp/vorher /tmp/nachher | tee /tmp/ersetzt; } \
+ && if grep -E "^(kernel|kmod-|nvidia|libnvidia|mesa|kwin|plasma|systemd|glibc)" /tmp/ersetzt; then echo "Abbruch: Kernpakete geändert"; exit 1; fi \
+ && echo "=== XFCE: $(rpm -qa --qf '%{name} ' 'xf*' 'Thunar*' 'thunar*' 'lightdm*' 'xorg-x11*' 'x11vnc')" \
+ && dnf5 clean all && rm -rf /tmp/* /var/cache/dnf /var/cache/libdnf5 /var/lib/dnf /var/log/dnf5.log* \
+ && bootc container lint
